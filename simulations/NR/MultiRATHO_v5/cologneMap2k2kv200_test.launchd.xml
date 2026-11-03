@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- cologneMap2k2kv200.launchd.xml -->
+
+<launch>
+    <copy file="cologneMap2k2kv200.net.xml" />
+    <copy file="cologneMap2k2kv200_test.rou.xml" />
+    <copy file="cologneMap2k2kv200.poly.xml" />
+    <copy file="cologneMap2k2kv200_test.sumo.cfg" type="config" />
+</launch>

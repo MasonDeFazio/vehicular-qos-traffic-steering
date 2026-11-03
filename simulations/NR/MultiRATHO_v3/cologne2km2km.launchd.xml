@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- cologne2km2km.launchd.xml -->
+
+<launch>
+    <copy file="cologne2km2km.net.xml" />
+    <copy file="cologne2km2km.rou.xml" />
+    <copy file="cologne2km2km.poly.xml" />
+    <copy file="cologne2km2km.sumo.cfg" type="config" />
+</launch>

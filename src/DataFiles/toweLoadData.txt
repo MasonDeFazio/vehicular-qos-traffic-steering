@@ -1,0 +1,6 @@
+TowerId: 1 AvgLoad: 0.48463
+TowerId: 2 AvgLoad: 0.241681
+TowerId: 3 AvgLoad: 0.107256
+TowerId: 4 AvgLoad: 0.0933279
+TowerId: 5 AvgLoad: 0.100391
+TowerId: 6 AvgLoad: 0.0887557

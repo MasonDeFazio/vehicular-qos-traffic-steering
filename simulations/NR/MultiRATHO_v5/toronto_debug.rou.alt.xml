@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-07-21 17:11:34 by Eclipse SUMO duarouter Version 1.11.0
+<configuration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/duarouterConfiguration.xsd">
+
+    <input>
+        <net-file value="torontoMap2k2kv10.net.xml"/>
+        <route-files value="toronto_debug.trips.xml"/>
+    </input>
+
+    <output>
+        <output-file value="toronto_debug.rou.xml"/>
+        <alternatives-output value="toronto_debug.rou.alt.xml"/>
+    </output>
+
+    <time>
+        <begin value="1"/>
+        <end value="2"/>
+    </time>
+
+    <report>
+        <no-warnings value="true"/>
+        <ignore-errors value="true"/>
+        <no-step-log value="true"/>
+    </report>
+
+</configuration>
+-->
+
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+    <vehicle id="0" type="passenger" depart="1.00">
+        <routeDistribution last="0">
+            <route cost="90.67" probability="1.00000000" edges="-446988079#0 -146327579#1 146327579#1 446988079#0 446988079#1 446988079#2 -446987602 -293191156 -35154258#1 -35154257#0 -1264051798 -456361612#2 -456361612#0 -35154259#0 -35154848#1 -456341915#2 -34551387#0 -1168168596#4 -34551570#1"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="1" type="passenger" depart="1.10">
+        <routeDistribution last="0">
+            <route cost="157.70" probability="1.00000000" edges="4674711#5 4674711#8 4674711#9 35154847#1 35154847#2 35154847#3 35154847#4 35154847#5 35154259#0 456361612#0 456361612#2 23473100#0 23473100#1 24603775#1 1262437127 1262437126 1367398804#0 24603744#1 1357686642 389635822 389635823 28614609 367539588#1 367039069 30679725 24221157#1 24221157#2 24221159#1 236611341#0 236611341#1 236611341#3 -236611341#3 -236611341#1 -236611341#0"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="2" type="passenger" depart="1.20">
+        <routeDistribution last="0">
+            <route cost="122.14" probability="1.00000000" edges="1264777205#1 45153939#0 -45155111#2 9423182#1 62058564 62058572#0 292603461#3 292603461#5 292603460#0 292603460#1 224315808#1 224315808#2 162585239#0 162585239#1 24603775#1 1262437127 1262437126 1367398804#0 24603744#1 1357686642 389635822 389635823 28614609 -28614609 -28614611 -389635822 -1357686642"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="3" type="passenger" depart="1.30">
+        <routeDistribution last="0">
+            <route cost="94.28" probability="1.00000000" edges="-34551387#0 34551387#0 456341915#2 35154848#1 35154259#0 25826535#1 687248933#0 1262561769#1 1262561771#1 1262561770#0 1262561770#1 214497643#2 214497643#3 214497643#4 214497643#5 214497643#6 214497643#7 214497643#8"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="4" type="passenger" depart="1.40">
+        <routeDistribution last="0">
+            <route cost="132.59" probability="1.00000000" edges="-34551477#1 -34551477#0 34551477#0 34551477#1 34551387#0 456341915#2 35154848#1 35154259#0 456361612#0 456361612#2 23473100#0 23473100#1 24603775#1 1262437127 1262437126 1367398804#0 24603744#1 1357686642 389635822 389635823 28614609 367539588#1 367039069 30679725 24221157#1"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="5" type="passenger" depart="1.50">
+        <routeDistribution last="0">
+            <route cost="86.71" probability="1.00000000" edges="407507550#1 407507549 407507551#0 26129097#1 26129097#2 995968816 25714347#2 25714347#3 468563690#1 133669149#1 133669149#4 34109835#1"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="6" type="passenger" depart="1.60">
+        <routeDistribution last="0">
+            <route cost="95.33" probability="1.00000000" edges="234362960#0 234362960#2 -234362960#2 -234362960#0 234362958#0 234362959#2 -293191156 -35154258#1 293191154#2 293191154#3 407507549 407507551#0 26129097#1 26129097#2 995968816 24162524#1 24162524#2 777635847#2"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="7" type="passenger" depart="1.70">
+        <routeDistribution last="0">
+            <route cost="74.00" probability="1.00000000" edges="435644179 35155373#0 34109833#2 34109833#4 34109831#1 1262532617 34109832 1378264527#0 -45155110#0 -551965788#2 -24221148#1 25714334#1"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="8" type="passenger" depart="1.80">
+        <routeDistribution last="0">
+            <route cost="95.06" probability="1.00000000" edges="458503767#5 33651799#0 33651799#2 1168168597#3 1168168597#4 553564817#2 553564817#3 553564811#1 292603459#0 292603461#3 292603461#5 292603460#0 292603460#1 24162524#1 24162524#2"/>
+        </routeDistribution>
+    </vehicle>
+    <vehicle id="9" type="passenger" depart="1.90">
+        <routeDistribution last="0">
+            <route cost="75.87" probability="1.00000000" edges="-35154257#0 -1264051798 -456361612#2 -456361612#0 -35154259#0 -35154848#1 25823793#1 456341916#0 456341916#1 1262474202#0 553564813#3 737178943#1 737178943#2 4674709#0 4674709#1 -33651799#0 -458503767#5 -458503767#4"/>
+        </routeDistribution>
+    </vehicle>
+</routes>

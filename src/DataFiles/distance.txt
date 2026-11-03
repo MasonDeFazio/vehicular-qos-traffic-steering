@@ -1,0 +1,3 @@
+NodeId: 12058 TowerId: 1 Distance: 1032
+NodeId: 12068 TowerId: 2 Distance: 1247.21
+NodeId: 12068 TowerId: 5 Distance: 1262.07

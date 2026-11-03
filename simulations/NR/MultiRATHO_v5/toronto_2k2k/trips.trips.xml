@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-07-07 14:03:21 by Eclipse SUMO duarouter Version 1.11.0
+<configuration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/duarouterConfiguration.xsd">
+
+    <input>
+        <net-file value="toronto.net.xml"/>
+        <route-files value="trips.trips.xml"/>
+    </input>
+
+    <output>
+        <output-file value="trips.trips.xml.tmp"/>
+        <write-trips value="true"/>
+    </output>
+
+    <time>
+        <begin value="0"/>
+        <end value="100"/>
+    </time>
+
+    <report>
+        <no-warnings value="true"/>
+        <ignore-errors value="true"/>
+        <no-step-log value="true"/>
+    </report>
+
+</configuration>
+-->
+
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+    <trip id="0" depart="0.00" from="33243155#15" to="-1262538010#2"/>
+    <trip id="1" depart="10.00" from="-4674953#1" to="-445695122#0"/>
+    <trip id="2" depart="20.00" from="446810243#1" to="352880026#1"/>
+    <trip id="3" depart="30.00" from="5686820#2" to="-222151618#8"/>
+    <trip id="4" depart="40.00" from="1333144881" to="-1263683890#1"/>
+    <trip id="5" depart="50.00" from="-4321249#7" to="222151618#8"/>
+    <trip id="6" depart="60.00" from="-1263682734#1" to="-366219434"/>
+    <trip id="7" depart="70.00" from="34121613#0" to="24221132#1"/>
+    <trip id="8" depart="80.00" from="-435644179" to="28823530#0"/>
+    <trip id="9" depart="90.00" from="4675951#1" to="-10390225#7"/>
+</routes>

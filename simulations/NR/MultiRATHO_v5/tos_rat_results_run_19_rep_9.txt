@@ -1,0 +1,43 @@
+---------------------------------------------------------------
+Per-ToS RAT Selection Percentages
+Simulation End Time: 100.001 s
+---------------------------------------------------------------
+ToS 0 Total Packets: 0
+  No packets for this ToS
+ToS 1 Total Packets: 6685
+  5G Percentage: 80.88%
+  4G Percentage: 19.12%
+  Avg Latency: 0.0461 s
+  Avg PDR: 99.3088 %
+ToS 2 Total Packets: 14018
+  5G Percentage: 83.64%
+  4G Percentage: 16.36%
+  Avg Latency: 0.0402 s
+  Avg PDR: 99.3364 %
+ToS 3 Total Packets: 5293
+  5G Percentage: 87.91%
+  4G Percentage: 12.09%
+  Avg Latency: 0.0310 s
+  Avg PDR: 99.3791 %
+ToS 4 Total Packets: 6817
+  5G Percentage: 84.99%
+  4G Percentage: 15.01%
+  Avg Latency: 0.0373 s
+  Avg PDR: 99.3499 %
+ToS 5 Total Packets: 13125
+  5G Percentage: 62.27%
+  4G Percentage: 37.73%
+  Avg Latency: 0.0861 s
+  Avg PDR: 99.1227 %
+ToS 6 Total Packets: 2962
+  5G Percentage: 64.52%
+  4G Percentage: 35.48%
+  Avg Latency: 0.0813 s
+  Avg PDR: 99.1452 %
+ToS 7 Total Packets: 12800
+  5G Percentage: 83.45%
+  4G Percentage: 16.55%
+  Avg Latency: 0.0406 s
+  Avg PDR: 99.3345 %
+---------------------------------------------------------------
+

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- generated on 2026-08-09 10:36:05.584735 by randomTrips.py v1_11_0+0000-d32ff7d52a3
+  options: -n cologneMap2k2kv10.net.xml <doubleminus>seed 54321 <doubleminus>begin 0 <doubleminus>end 0.10 <doubleminus>period 0.01 <doubleminus>min-distance 500 -o cologne_test.trips.xml
+-->
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+    <trip id="0" depart="0.00" from="23387704#0" to="980116966"/>
+    <trip id="1" depart="0.01" from="1272512390#2" to="-8196681#5"/>
+    <trip id="2" depart="0.02" from="23799989#0" to="-8225110#1"/>
+    <trip id="3" depart="0.03" from="154507081#1" to="48587065#0"/>
+    <trip id="4" depart="0.04" from="36940236#2" to="-154755102#1"/>
+    <trip id="5" depart="0.05" from="150031197#3" to="-154755073#2"/>
+    <trip id="6" depart="0.06" from="340443768#0" to="23568269#2"/>
+    <trip id="7" depart="0.07" from="-930736468" to="376717641#1"/>
+    <trip id="8" depart="0.08" from="4400199#0" to="23568269#0"/>
+    <trip id="9" depart="0.09" from="154502580#4" to="-98375018"/>
+    <trip id="10" depart="0.10" from="23015856#1" to="-165511531"/>
+</routes>

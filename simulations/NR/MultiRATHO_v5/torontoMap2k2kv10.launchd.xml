@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- torontoMap2k2kv10.launchd.xml -->
+
+<launch>
+    <copy file="torontoMap2k2kv10.net.xml" />
+    <copy file="torontoMap2k2kv10.rou.xml" />
+    <copy file="torontoMap2k2kv10.poly.xml" />
+    <copy file="torontoMap2k2kv10.sumo.cfg" type="config" />
+</launch>

@@ -59,6 +59,7 @@ class QoSManager : public omnetpp::cSimpleModule
 
 
     virtual void initialize() override;
+    void finish() override;
 
   public:
 
@@ -74,6 +75,31 @@ class QoSManager : public omnetpp::cSimpleModule
         double pdr;
         double load;
     };
+
+
+    //FOR MESURING QOS VIOLATIONS BETTER
+    struct QoSStats {
+        uint64_t totalPackets = 0;
+        uint64_t violatedPackets = 0;
+
+        uint64_t latencyViolations = 0;
+        uint64_t pdrViolations = 0;
+        uint64_t loadViolations = 0;
+        uint64_t totalViolations = 0;
+    };
+    // Aggregated network condition statistics
+    struct NetworkStats {
+        double latencySum = 0.0;
+        double pdrSum = 0.0;
+        double loadSum = 0.0;
+
+        uint64_t count = 0;
+    };
+
+    // [ToS][RAT]
+    NetworkStats netStats[8][2] = {};
+
+    QoSStats qosStats[8] = {};
 
     std::vector<QoSTarget> tosTargets;
 

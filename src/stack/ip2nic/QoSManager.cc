@@ -38,13 +38,10 @@ void QoSManager::initialize()
 
 
     violationFile.open(basePath + map + "/" + algorithmType + "/" + seed + "/" +  algorithmType + "_QoS_violations_" + seed + "_" + rep + ".csv");
-    violationFile
-        << "time,tos,latencySec,latencyTarget,pdr,pdrTarget,"
-        << "towerLoad,loadTarget,latencyViolation,pdrViolation,"
-        << "loadViolation,totalViolations\n";
+
 
     networkConditionFile.open(basePath + map + "/" + algorithmType + "/" + seed + "/" + algorithmType + "_net_cond_" + seed + "_" + rep + ".csv");
-    networkConditionFile << "time,tos,rat,latency,pdr,load\n";
+
 
 
 
@@ -61,6 +58,66 @@ void QoSManager::initialize()
         tosTargets.push_back(t);
     }
 
+}
+
+
+
+void QoSManager::finish()
+{
+    // Write results to files
+    violationFile
+        << "tos,totalPackets,violatedPackets,"
+        << "latencyViolations,pdrViolations,"
+        << "loadViolations,totalViolations,violationRate\n";
+
+    for (int tos = 1; tos <= 7; tos++) {
+
+        const auto& s = qosStats[tos];
+
+        double rate = s.totalPackets > 0
+            ? 100.0 * s.violatedPackets / s.totalPackets
+            : 0.0;
+
+        violationFile
+            << tos << ","
+            << s.totalPackets << ","
+            << s.violatedPackets << ","
+            << s.latencyViolations << ","
+            << s.pdrViolations << ","
+            << s.loadViolations << ","
+            << s.totalViolations << ","
+            << rate << "\n";
+    }
+
+    violationFile.close();
+
+
+
+
+    // Write aggregated network conditions
+    networkConditionFile
+        << "tos,rat,latency,pdr,load,count\n";
+
+    for (int tos = 1; tos <= 7; tos++) {
+
+        for (int rat = 0; rat < 2; rat++) {
+
+            const auto& s = netStats[tos][rat];
+
+            if (s.count == 0)
+                continue;
+
+            networkConditionFile
+                << tos << ","
+                << rat << ","
+                << s.latencySum / s.count << ","
+                << s.pdrSum / s.count << ","
+                << s.loadSum / s.count << ","
+                << s.count << "\n";
+        }
+    }
+
+    networkConditionFile.close();
 }
 
 
@@ -213,29 +270,34 @@ void QoSManager::onPacketReceived(MacNodeId ueId, int tos, double latencySec, in
     if (pdrViolation) totalViolations++;
     if (loadViolation) totalViolations++;
 
-    //write to file
-    violationFile
-            << inet::simTime().dbl() << ","
-            << tos << ","
-            << latencySec << ","
-            << latencyTarget << ","
-            << pdr << ","
-            << pdrTarget << ","
-            << towerLoad << ","
-            << loadTarget << ","
-            << latencyViolation << ","
-            << pdrViolation << ","
-            << loadViolation << ","
-            << totalViolations << "\n";
+    //write violations results to struct
+    auto& stats = qosStats[tos];
+
+    stats.totalPackets++;
+
+    stats.latencyViolations += latencyViolation;
+    stats.pdrViolations += pdrViolation;
+    stats.loadViolations += loadViolation;
+
+    stats.totalViolations += totalViolations;
+
+    if (totalViolations > 0) {
+        stats.violatedPackets++;
+    }
 
 
     //record network condition
-    networkConditionFile << inet::simTime().dbl() << ","
-            << tos << ","
-            << usedRat << ","
-            << latencySec << ","
-            << ratPdr << ","
-            << towerLoad << "\n";
+    // Aggregate network conditions by ToS and RAT
+    if (usedRat == 0 || usedRat == 1) {
+
+        auto& stats = netStats[tos][usedRat];
+
+        stats.latencySum += latencySec;
+        stats.pdrSum += ratPdr;
+        stats.loadSum += towerLoad;
+
+        stats.count++;
+    }
 
 
 

@@ -16,6 +16,10 @@
 #include <fstream>
 #include <iomanip>
 
+#include <map>
+#include <tuple>
+#include <cstdint>
+
 
 #include <inet/common/ModuleAccess.h>
 #include <inet/common/IInterfaceRegistrationListener.h>
@@ -106,12 +110,59 @@ std::ofstream IP2Nic::ratDistFile;
 bool IP2Nic::ratDistFileOpened = false;
 std::string IP2Nic::currentRatDistFilePath = "";
 
+// for logging reward curves
+struct RewardStats {
+    double rewardSum = 0.0;
+    uint64_t count = 0;
+    uint64_t aggregationCount = 0;
+};
+
+// Key: time, ToS, RAT, clusterId, globalRound
+using RewardKey = std::tuple<int, int, int, int, int>;
+
+static std::map<RewardKey, RewardStats> rewardStats;
+
 
 using namespace std;
 using namespace inet;
 using namespace omnetpp;
 
 Define_Module(IP2Nic);
+
+
+
+
+static void recordReward(
+    double time,
+    int tos,
+    int rat,
+    double reward,
+    int clusterId = -1,
+    int globalRound = 0,
+    bool aggregationApplied = false)
+{
+    // One-second time bins
+    int timeBin = static_cast<int>(time);
+
+    RewardKey key = std::make_tuple(
+        timeBin,
+        tos,
+        rat,
+        clusterId,
+        globalRound
+    );
+
+    auto& stats = rewardStats[key];
+
+    stats.rewardSum += reward;
+    stats.count++;
+
+    if (aggregationApplied)
+        stats.aggregationCount++;
+}
+
+
+
 
 void IP2Nic::initialize(int stage)
 {
@@ -234,8 +285,10 @@ void IP2Nic::initialize(int stage)
             }
 
             rewardFile
-                << "time,ueId,tos,rat,reward,"
-                << "clusterId,globalRound,aggregationApplied\n";
+                << "time,tos,rat,clusterId,globalRound,"
+                << "reward,count,aggregationCount\n";
+
+            rewardStats.clear();
             rewardFile.flush();
 
             currentRewardFilePath = rewardFilePath;
@@ -1373,14 +1426,12 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
         // Write reward to file
         if (rewardFile.is_open())
         {
-            rewardFile << simTime().dbl() << ","
-                       << combinedNodeId_IP2Nic << ","
-                       << tos << ","
-                       << rlResult.networkType << ","
-                       << rlResult.reward << ","
-                       << -1 << ","
-                       << 0
-                       << "\n";
+            recordReward(
+                simTime().dbl(),
+                tos,
+                rlResult.networkType,
+                rlResult.reward
+            );
         }
 
 
@@ -1441,31 +1492,24 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
         // --------------------------------------------------
         // Write reward
         // --------------------------------------------------
-        if (rewardFile.is_open()) {
-            int appliedRound = 0;
+        int appliedRound = 0;
 
-            if (validCluster) {
-                appliedRound =
-                    lastAppliedGlobalRoundByCluster[clusterId];
-            }
-
-            rewardFile
-                << simTime().dbl() << ","
-                << combinedNodeId_IP2Nic << ","
-                << tos << ","
-                << rlResult.networkType << ","
-                << rlResult.reward << ","
-                << clusterId << ","
-                << appliedRound << ","
-                << (
-                    aggregationAppliedSinceLastReward
-                        ? 1
-                        : 0
-                )
-                << "\n";
-
-            aggregationAppliedSinceLastReward = false;
+        if (validCluster) {
+            appliedRound =
+                lastAppliedGlobalRoundByCluster[clusterId];
         }
+
+        recordReward(
+            simTime().dbl(),
+            tos,
+            rlResult.networkType,
+            rlResult.reward,
+            clusterId,
+            appliedRound,
+            aggregationAppliedSinceLastReward
+        );
+
+        aggregationAppliedSinceLastReward = false;
 
         // --------------------------------------------------
         // Upload local model
@@ -1686,11 +1730,12 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
 
         if (rewardFile.is_open())
         {
-            rewardFile << simTime().dbl() << ","
-                       << tos << ","
-                       << rlResult.networkType << ","
-                       << rlResult.reward
-                       << "\n";
+            recordReward(
+                simTime().dbl(),
+                tos,
+                rlResult.networkType,
+                rlResult.reward
+            );
         }
 
 
@@ -1705,14 +1750,12 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
 
         if (rewardFile.is_open())
         {
-            rewardFile << simTime().dbl() << ","
-                       << combinedNodeId_IP2Nic << ","
-                       << tos << ","
-                       << networkType << ","
-                       << reward << ","
-                       << -1 << ","
-                       << 0
-                       << "\n";
+            recordReward(
+                simTime().dbl(),
+                tos,
+                networkType,
+                reward
+            );
         }
     }
     else if (algorithmType == "NR-G")
@@ -1742,15 +1785,12 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
 
         if (rewardFile.is_open())
         {
-            rewardFile
-                << simTime().dbl() << ","
-                << combinedNodeId_IP2Nic << ","
-                << tos << ","
-                << networkType << ","
-                << reward << ","
-                << -1 << ","
-                << 0
-                << "\n";
+            recordReward(
+                simTime().dbl(),
+                tos,
+                networkType,
+                reward
+            );
         }
     }
     else
@@ -2337,6 +2377,36 @@ int IP2Nic::determineFlClusterId() const
 
 void IP2Nic::finish()
 {
+
+    // Write shared reward statistics once at simulation completion
+    if (getSimulation()->getSimulationStage() == CTX_FINISH &&
+        rewardFile.is_open())
+    {
+        rewardFile << std::setprecision(15);
+
+        for (const auto& entry : rewardStats)
+        {
+            const auto& key = entry.first;
+            const auto& stats = entry.second;
+
+            if (stats.count == 0)
+                continue;
+
+            rewardFile
+                << std::get<0>(key) << ","
+                << std::get<1>(key) << ","
+                << std::get<2>(key) << ","
+                << std::get<3>(key) << ","
+                << std::get<4>(key) << ","
+                << stats.rewardSum / stats.count << ","
+                << stats.count << ","
+                << stats.aggregationCount << "\n";
+        }
+
+        rewardFile.close();
+        rewardStats.clear();
+        rewardFileOpened = false;
+    }
 
     delete QoSAwareAcSarsaRL_IP2Nic;
     QoSAwareAcSarsaRL_IP2Nic = nullptr;

@@ -105,19 +105,21 @@ void FederatedServer::initialize()
         << "pStay\n";
 
 
-    std::string aawFilename =
-            folder +
-            algorithmType +
-            "_aaw_weights_" +
-            seed + "_" +
-            rep +
-            ".csv";
+    if (algorithmType == "QTS-AS-AAW") {
 
+        std::string aawFilename =
+                folder +
+                algorithmType +
+                "_aaw_weights_" +
+                seed + "_" +
+                rep +
+                ".csv";
 
-    aawFile.open(aawFilename);
+        aawFile.open(aawFilename);
 
-    aawFile
-        << "cluster,round,time,ueId,agreement,weight\n";
+        aawFile
+            << "cluster,round,time,ueId,agreement,weight\n";
+    }
 
 
     // configure expected clients

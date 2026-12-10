@@ -30,6 +30,9 @@ class FederatedServer : public cSimpleModule
 
     std::ofstream aawFile;
 
+    // FedPAW weight logging
+    std::ofstream pawFile;
+
     std::string basePath =
                 "/home/mason/Research/Project_MultiRAT_TS_USRA/simu5G/simulations/NR/MultiRATHO_v5/results/";
     std::ofstream globalModelFile;
@@ -51,6 +54,14 @@ class FederatedServer : public cSimpleModule
         std::vector<long> stateSamples;
     };
 
+    // FedPAW personalized model
+    // Represents individual model that will be returned to a vehicle
+    struct PersonalizedModel {
+        std::vector<double> V;
+        std::vector<std::vector<double>> policy;
+        int round = 0;
+    };
+
     cMessage *aggregationTimer = nullptr;
     simtime_t aggregationInterval;
 
@@ -69,6 +80,9 @@ class FederatedServer : public cSimpleModule
         std::unordered_map<int, ReceivedModel>,
         NUM_CLUSTERS
     > receivedModelsByCluster;
+
+    // FedPAW: personalized model for each UE
+    std::unordered_map<int, PersonalizedModel> personalizedModels;
 
     std::array<
         std::vector<double>,
@@ -98,7 +112,10 @@ class FederatedServer : public cSimpleModule
     virtual void handleMessage(cMessage *msg) override;
     void runFedAvg(int clusterId);
     void runFedAAW(int clusterId);
+    void runFedPAW(int clusterId);
     double aawTemperature = 2.0;
+    // FedPAW configuration
+    int fedPAWStartRound = 3;
     //void runStateFedAvg(int clusterId);
     void saveGlobalModel();
 
@@ -113,6 +130,18 @@ class FederatedServer : public cSimpleModule
     bool hasGlobalModel(int clusterId) const;
 
     int getGlobalRound(int clusterId) const;
+
+
+    // FedPAW getters
+    bool hasPersonalizedModel(int ueId) const;
+
+    const std::vector<double>&
+    getPersonalizedV(int ueId) const;
+
+    const std::vector<std::vector<double>>&
+    getPersonalizedPolicy(int ueId) const;
+
+    int getPersonalizedRound(int ueId) const;
 
 
 };

@@ -121,6 +121,28 @@ void FederatedServer::initialize()
             << "cluster,round,time,ueId,agreement,weight\n";
     }
 
+    // FedPAW weight logging
+    if (algorithmType == "QTS-AS-FedPAW") {
+
+        std::string pawFilename =
+            folder +
+            algorithmType +
+            "_paw_weights_" +
+            seed + "_" +
+            rep +
+            ".csv";
+
+        pawFile.open(pawFilename);
+
+        if (!pawFile.is_open()) {
+            throw cRuntimeError(
+                "Could not open FedPAW weights file"
+            );
+        }
+
+        pawFile << "round,time,state,MV,MP,WV,WP\n";
+    }
+
 
     // configure expected clients
     expectedClients = par("expectedClients");
@@ -177,6 +199,8 @@ void FederatedServer::finish()
 
     if (aawFile.is_open())
         aawFile.close();
+    if (pawFile.is_open())
+        pawFile.close();
 }
 
 void FederatedServer::handleMessage(cMessage *msg)
@@ -208,6 +232,9 @@ void FederatedServer::handleMessage(cMessage *msg)
             }
             else if (networkType == "QTS-AS-AAW") {
                 runFedAAW(clusterId);
+            }
+            else if (networkType == "QTS-AS-FedPAW") {
+                runFedPAW(clusterId);
             }
             else {
                 throw cRuntimeError(
@@ -773,7 +800,8 @@ void FederatedServer::saveGlobalModel()
     if (
         algorithmType != "QTS-AS-FL" &&
         algorithmType != "QTS-AS-RFL" &&
-        algorithmType != "QTS-AS-AAW"
+        algorithmType != "QTS-AS-AAW" &&
+        algorithmType != "QTS-AS-FedPAW"
     ) {
         return;
     }
@@ -863,6 +891,204 @@ void FederatedServer::saveGlobalModel()
             << std::endl;
     }
 }
+
+
+
+
+// ==========================================
+// FedPAW aggregation
+// ==========================================
+
+void FederatedServer::runFedPAW(int clusterId)
+{
+    auto& receivedModels =
+        receivedModelsByCluster[clusterId];
+
+    if (receivedModels.empty())
+        return;
+
+    // ==========================================
+    // STEP 1: Global aggregation
+    // ==========================================
+
+    runFedAvg(clusterId);
+
+    const auto& globalV =
+        globalVByCluster[clusterId];
+
+    const auto& globalPolicy =
+        globalPolicyByCluster[clusterId];
+
+    int globalRound =
+        globalRoundByCluster[clusterId];
+
+    const int numStates = globalV.size();
+
+    // Parameter disagreement
+    std::vector<double> MV(numStates, 0.0);
+    std::vector<double> MP(numStates, 0.0);
+
+    // Personalization weights
+    std::vector<double> WV(numStates, 0.0);
+    std::vector<double> WP(numStates, 0.0);
+
+    // ==========================================
+    // STEP 2: Calculate parameter disagreement
+    // Paper Equation (6)
+    // ==========================================
+
+    if (globalRound >= fedPAWStartRound)
+    {
+        for (int s = 0; s < numStates; ++s)
+        {
+            double totalSamples = 0.0;
+
+            for (const auto& entry : receivedModels)
+            {
+                const ReceivedModel& model =
+                    entry.second;
+
+                if (model.stateSamples[s] <= 0)
+                    continue;
+
+                double samples =
+                    model.stateSamples[s];
+
+                double diffV =
+                    model.V[s] - globalV[s];
+
+                double diffP =
+                    model.policy[s][ACTION_STAY]
+                    - globalPolicy[s][ACTION_STAY];
+
+                MV[s] += samples * diffV * diffV;
+                MP[s] += samples * diffP * diffP;
+
+                totalSamples += samples;
+            }
+
+            if (totalSamples > 0.0)
+            {
+                MV[s] /= totalSamples;
+                MP[s] /= totalSamples;
+            }
+        }
+
+        // ======================================
+        // STEP 3: Min-max normalization
+        // Paper Equation (7)
+        // ======================================
+
+        double minV =
+            *std::min_element(MV.begin(), MV.end());
+
+        double maxV =
+            *std::max_element(MV.begin(), MV.end());
+
+        double minP =
+            *std::min_element(MP.begin(), MP.end());
+
+        double maxP =
+            *std::max_element(MP.begin(), MP.end());
+
+        for (int s = 0; s < numStates; ++s)
+        {
+            if (maxV - minV > 1e-12)
+            {
+                WV[s] =
+                    (MV[s] - minV) / (maxV - minV);
+            }
+
+            if (maxP - minP > 1e-12)
+            {
+                WP[s] =
+                    (MP[s] - minP) / (maxP - minP);
+            }
+        }
+    }
+
+    // ==========================================
+    // STEP 4: Generate personalized models
+    // Paper Equation (4)
+    // ==========================================
+    // Log FedPAW disagreement and personalization weights
+    if (pawFile.is_open())
+    {
+        for (int s = 0; s < numStates; ++s)
+        {
+            pawFile
+                << globalRound << ","
+                << simTime().dbl() << ","
+                << s << ","
+                << MV[s] << ","
+                << MP[s] << ","
+                << WV[s] << ","
+                << WP[s] << "\n";
+        }
+
+        pawFile.flush();
+    }
+
+
+    for (const auto& entry : receivedModels)
+    {
+        const ReceivedModel& local = entry.second;
+
+        PersonalizedModel personalized;
+
+        personalized.V = globalV;
+        personalized.policy = globalPolicy;
+        personalized.round = globalRound;
+
+        for (int s = 0; s < numStates; ++s)
+        {
+            // Use global knowledge for unvisited states
+            if (local.stateSamples[s] <= 0)
+                continue;
+
+            // Personalized critic
+            personalized.V[s] =
+                globalV[s]
+                + WV[s] * (local.V[s] - globalV[s]);
+
+            // Personalized actor
+            double pStay =
+                globalPolicy[s][ACTION_STAY]
+                + WP[s] *
+                (
+                    local.policy[s][ACTION_STAY]
+                    - globalPolicy[s][ACTION_STAY]
+                );
+
+            // Preserve existing policy constraints
+            pStay = std::max(
+                0.05,
+                std::min(0.95, pStay)
+            );
+
+            personalized.policy[s][ACTION_STAY] =
+                pStay;
+
+            personalized.policy[s][ACTION_SWITCH] =
+                1.0 - pStay;
+        }
+
+        // Store model using vehicle ID
+        personalizedModels[local.ueId] =
+            personalized;
+    }
+
+    // ==========================================
+    // STEP 5: Debug logging
+    // ==========================================
+
+    EV_INFO << "[FedPAW] Round=" << globalRound
+            << " Clients=" << receivedModels.size()
+            << " Personalization="
+            << (globalRound >= fedPAWStartRound)
+            << "\n";
+}
+
 
 
 void FederatedServer::runFedAAW(int clusterId)
@@ -1526,6 +1752,36 @@ int FederatedServer::getGlobalRound(int clusterId) const
     }
 
     return globalRoundByCluster[clusterId];
+}
+
+
+// ==========================================
+// FedPAW personalized model getters
+// ==========================================
+
+bool FederatedServer::hasPersonalizedModel(int ueId) const
+{
+    return personalizedModels.count(ueId) > 0;
+}
+
+const std::vector<double>&
+FederatedServer::getPersonalizedV(int ueId) const
+{
+    return personalizedModels.at(ueId).V;
+}
+
+const std::vector<std::vector<double>>&
+FederatedServer::getPersonalizedPolicy(int ueId) const
+{
+    return personalizedModels.at(ueId).policy;
+}
+
+int FederatedServer::getPersonalizedRound(int ueId) const
+{
+    if (!hasPersonalizedModel(ueId))
+        return 0;
+
+    return personalizedModels.at(ueId).round;
 }
 
 

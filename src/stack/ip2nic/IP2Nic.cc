@@ -1442,7 +1442,8 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
     else if (
         algorithmType == "QTS-AS-FL" ||
         algorithmType == "QTS-AS-RFL" ||
-        algorithmType == "QTS-AS-AAW"
+        algorithmType == "QTS-AS-AAW" ||
+        algorithmType == "QTS-AS-FedPAW"
 
     ) {
         // --------------------------------------------------
@@ -1598,7 +1599,61 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
         // --------------------------------------------------
         // Download and apply latest global model
         // --------------------------------------------------
-        if (
+        // --------------------------------------------------
+        // Download and apply FedPAW personalized model
+        // --------------------------------------------------
+
+        if (algorithmType == "QTS-AS-FedPAW")
+        {
+            int ueId = combinedNodeId_IP2Nic;
+
+            if (
+                validCluster &&
+                flServer != nullptr &&
+                flServer->hasGlobalModel(clusterId)
+            ) {
+                const int serverRound =
+                    flServer->getGlobalRound(clusterId);
+
+                if (
+                    serverRound >
+                    lastAppliedGlobalRoundByCluster[clusterId]
+                ) {
+                    if (
+                        flServer->hasPersonalizedModel(ueId) &&
+                        flServer->getPersonalizedRound(ueId) == serverRound
+                    ) {
+                        QoSAwareAcSarsaRL_IP2Nic->setGlobalModel(
+                            flServer->getPersonalizedV(ueId),
+                            flServer->getPersonalizedPolicy(ueId)
+                        );
+
+                        EV_INFO << "[FedPAW] Applied personalized model"
+                                << " UE=" << ueId
+                                << " round=" << serverRound << "\n";
+                    }
+                    else {
+                        QoSAwareAcSarsaRL_IP2Nic->setGlobalModel(
+                            flServer->getGlobalV(clusterId),
+                            flServer->getGlobalPolicy(clusterId)
+                        );
+
+                        EV_INFO << "[FedPAW] Applied global fallback"
+                                << " UE=" << ueId
+                                << " round=" << serverRound << "\n";
+                    }
+
+                    lastAppliedGlobalRoundByCluster[clusterId] =
+                        serverRound;
+
+                    currentFlClusterId = clusterId;
+                    aggregationAppliedSinceLastReward = true;
+                }
+            }
+        }
+
+        // NOT FedPAW
+        else if (
             validCluster &&
             flServer != nullptr &&
             flServer->hasGlobalModel(clusterId)

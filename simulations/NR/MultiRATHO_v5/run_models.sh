@@ -24,7 +24,7 @@ CONFIGS=(
     # "Cologne-NR-G"
     # "Cologne-QTS-AS"
     # "Cologne-QTS-AS-FL"
-    "Cologne-QTS-AS-RFL"
+    "Cologne-QTS-AS-FedPAW"
     # "Toronto-QTS-AS"
     # "Toronto-QTS-AS-FL"
     # "Toronto-TO-FL-FR"

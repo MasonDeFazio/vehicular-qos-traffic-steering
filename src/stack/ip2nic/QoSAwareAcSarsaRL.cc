@@ -703,6 +703,30 @@ QoSAwareAcSarsaRL::RLDecision QoSAwareAcSarsaRL::actorCriticSARSA(MacNodeId ueId
 
 
 
+        bool syntheticTest = true;
+
+        if (syntheticTest)
+        {
+            bool groupA = (ueId % 2 == 0);
+
+            if (groupA)
+            {
+                // Vehicles with good 5G conditions
+                latency   = (usedRat == 0) ? 0.050 : 0.180;
+                pdr       = (usedRat == 0) ? 0.95  : 0.85;
+                towerLoad = (usedRat == 0) ? 0.40  : 0.65;
+            }
+            else
+            {
+                // Vehicles with poor 5G conditions
+                latency   = (usedRat == 0) ? 0.250 : 0.080;
+                pdr       = (usedRat == 0) ? 0.55  : 0.95;
+                towerLoad = (usedRat == 0) ? 0.90  : 0.35;
+            }
+        }
+
+
+
 
         bool didSwitch = (a_prev == ACTION_SWITCH);
 

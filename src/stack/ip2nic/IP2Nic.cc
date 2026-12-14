@@ -1442,9 +1442,11 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
     else if (
         algorithmType == "QTS-AS-FL" ||
         algorithmType == "QTS-AS-RFL" ||
-        algorithmType == "QTS-AS-AAW"
-
+        algorithmType == "QTS-AS-AAW" ||
+        algorithmType == "QTS-AS-AGL"
     ) {
+        const bool useAGL =
+            algorithmType == "QTS-AS-AGL";
         // --------------------------------------------------
         // Run QTS-AS
         // --------------------------------------------------
@@ -1543,23 +1545,40 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
             msg->addPar("numStates") =
                 static_cast<int>(model.V.size());
 
+            int transmittedParameters = 0;
+
             for (
                 int s = 0;
                 s < static_cast<int>(model.V.size());
                 ++s
             ) {
-                msg->addPar(
-                    ("V" + std::to_string(s)).c_str()
-                ) = model.V[s];
+                // Critic
+                if (!useAGL ||
+                    !flServer->isVFrozen(clusterId, s))
+                {
+                    msg->addPar(
+                        ("V" + std::to_string(s)).c_str()
+                    ) = model.V[s];
 
-                msg->addPar(
-                    ("PStay" + std::to_string(s)).c_str()
-                ) = model.policy[s][0];
+                    transmittedParameters++;
+                }
 
-                msg->addPar(
-                    ("PSwitch" + std::to_string(s)).c_str()
-                ) = model.policy[s][1];
+                // Actor
+                if (!useAGL ||
+                    !flServer->isPolicyFrozen(clusterId, s))
+                {
+                    msg->addPar(
+                        ("PStay" + std::to_string(s)).c_str()
+                    ) = model.policy[s][0];
 
+                    msg->addPar(
+                        ("PSwitch" + std::to_string(s)).c_str()
+                    ) = model.policy[s][1];
+
+                    transmittedParameters += 2;
+                }
+
+                // Always include state sample counts
                 msg->addPar(
                     ("Samples" + std::to_string(s)).c_str()
                 ) = static_cast<double>(
@@ -1568,11 +1587,9 @@ IP2Nic::MarkResult IP2Nic::markPacket(inet::Ptr<FlowControlInfo> ci)
             }
 
             std::cout
-                << "[IP2NIC] Uploading model"
-                << " UE=" << combinedNodeId_IP2Nic
-                << " cluster=" << clusterId
-                << " t=" << simTime()
-                << " samples=" << model.numSamples
+                << "[FL UPLOAD] UE=" << combinedNodeId_IP2Nic
+                << " Parameters=" << transmittedParameters
+                << "/" << model.V.size() * 3
                 << std::endl;
 
             sendDirect(

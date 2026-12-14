@@ -104,6 +104,24 @@ void FederatedServer::initialize()
         << "V,"
         << "pStay\n";
 
+    if (algorithmType == "QTS-AS-AGL" ||
+        algorithmType == "QTS-AS-FL")
+    {
+        std::string communicationFilename =
+            folder +
+            algorithmType +
+            "_communication_" +
+            seed + "_" + rep + ".csv";
+
+        communicationFile.open(communicationFilename);
+
+        communicationFile
+            << "round,time,numModels,"
+            << "frozenV,frozenPolicy,totalFrozen,"
+            << "uploadedParameters,fullModelParameters,"
+            << "estimatedPayloadBytes,savingsPercent\n";
+    }
+
 
     if (algorithmType == "QTS-AS-AAW") {
 
@@ -177,6 +195,9 @@ void FederatedServer::finish()
 
     if (aawFile.is_open())
         aawFile.close();
+
+    if (communicationFile.is_open())
+        communicationFile.close();
 }
 
 void FederatedServer::handleMessage(cMessage *msg)
@@ -202,7 +223,8 @@ void FederatedServer::handleMessage(cMessage *msg)
 
             if (
                 networkType == "QTS-AS-FL" ||
-                networkType == "QTS-AS-RFL"
+                networkType == "QTS-AS-RFL" ||
+                networkType == "QTS-AS-AGL"
             ) {
                 runFedAvg(clusterId);
             }
@@ -232,6 +254,13 @@ void FederatedServer::handleMessage(cMessage *msg)
     int numStates = (int)msg->par("numStates");
     int clusterId = static_cast<int>(msg->par("clusterId"));
 
+    if (numStates != NUM_STATES) {
+        throw cRuntimeError(
+            "Invalid number of states: %d",
+            numStates
+        );
+    }
+
 
     if (
         clusterId < 0 ||
@@ -259,18 +288,44 @@ void FederatedServer::handleMessage(cMessage *msg)
     );
     std::vector<long> stateSamples(numStates, 0);
 
+    std::vector<bool> hasV(numStates, false);
+    std::vector<bool> hasPolicy(numStates, false);
+
     for (int s = 0; s < numStates; s++) {
-        V[s] = (double)msg->par(("V" + std::to_string(s)).c_str());
-        policy[s][0] = (double)msg->par(("PStay" + std::to_string(s)).c_str());
-        policy[s][1] = (double)msg->par(("PSwitch" + std::to_string(s)).c_str());
+
+        std::string vName =
+            "V" + std::to_string(s);
+
+        std::string pName =
+            "PStay" + std::to_string(s);
+
+        // Read critic if transmitted
+        if (msg->hasPar(vName.c_str())) {
+            V[s] = (double)msg->par(vName.c_str());
+            hasV[s] = true;
+        }
+
+        // Read actor if transmitted
+        if (msg->hasPar(pName.c_str())) {
+            policy[s][0] =
+                (double)msg->par(pName.c_str());
+
+            policy[s][1] =
+                1.0 - policy[s][0];
+
+            hasPolicy[s] = true;
+        }
+
+        // Samples are always transmitted
         stateSamples[s] =
-                static_cast<long>(
-                    static_cast<double>(
-                        msg->par(
-                            ("Samples" + std::to_string(s)).c_str()
-                        )
+            static_cast<long>(
+                static_cast<double>(
+                    msg->par(
+                        ("Samples" +
+                        std::to_string(s)).c_str()
                     )
-                );
+                )
+            );
     }
 
 /*    std::cout << "\n[FL SERVER] Received full update from UE="
@@ -293,9 +348,24 @@ void FederatedServer::handleMessage(cMessage *msg)
     model.V = V;
     model.policy = policy;
     model.stateSamples = stateSamples;
+    model.hasV = hasV;
+    model.hasPolicy = hasPolicy;
 
     receivedModelsByCluster[clusterId][ueId] =
         model;
+
+    // Count received model parameters
+    for (int s = 0; s < numStates; s++) {
+
+        if (hasV[s])
+            uploadedParameters++;
+
+        if (hasPolicy[s])
+            uploadedParameters += 2;
+    }
+
+    // Full model without freezing
+    fullModelParameters += numStates * 3;
 
 
 
@@ -621,8 +691,88 @@ void FederatedServer::handleMessage(cMessage *msg)
     flFile << "\n";
 }*/
 
+double FederatedServer::calculateDisturbance(
+    const std::deque<double>& history)
+{
+    double sum = 0.0;
+    double absSum = 0.0;
+
+    for (double delta : history) {
+        sum += delta;
+        absSum += std::abs(delta);
+    }
+
+    if (absSum < 1e-12)
+        return 0.0;
+
+    return std::abs(sum) / absSum;
+}
+
+double FederatedServer::updateAGLParameter(
+    AGLParameter& parameter,
+    double oldValue,
+    double newValue,
+    bool hasContributors)
+{
+    // Parameter is currently frozen
+    if (parameter.freezeRemaining > 0) {
+        parameter.freezeRemaining--;
+        return oldValue;
+    }
+
+    // No new learning information
+    if (!hasContributors)
+        return oldValue;
+
+    // Step 1: Calculate parameter update
+    double delta = newValue - oldValue;
+
+    parameter.history.push_back(delta);
+
+    if (parameter.history.size() > aglWindowSize)
+        parameter.history.pop_front();
+
+    // Wait until enough updates are collected
+    if (parameter.history.size() < aglWindowSize)
+        return newValue;
+
+    // Step 2: Efficient disturbance
+    double rho = calculateDisturbance(parameter.history);
+
+    // Step 3 and 4: Adaptive freezing duration
+    if (rho < aglPhi / 2.0) {
+        parameter.freezeDuration += 2;
+    }
+    else if (rho <= aglPhi) {
+        parameter.freezeDuration += 1;
+    }
+    else {
+        parameter.freezeDuration /= 2;
+    }
+
+    // Limit maximum freezing duration
+    parameter.freezeDuration = std::min(
+        parameter.freezeDuration,
+        aglMaxFreeze
+    );
+
+    // Freeze stable parameters
+    if (rho <= aglPhi) {
+        parameter.freezeRemaining =
+            parameter.freezeDuration;
+
+        parameter.history.clear();
+    }
+
+    return newValue;
+}
+
 void FederatedServer::runFedAvg(int clusterId)
 {
+
+    bool useAGL = (networkType == "QTS-AS-AGL");
+
+
     auto& receivedModels =
         receivedModelsByCluster[clusterId];
 
@@ -663,9 +813,12 @@ void FederatedServer::runFedAvg(int clusterId)
 
         for (int s = 0; s < numStates; ++s)
         {
-            if (model.stateSamples[s] <= 0)
+            if (model.stateSamples[s] <= 0 ||
+                !model.hasV[s] ||
+                !model.hasPolicy[s])
+            {
                 continue;
-
+            }
             policyFile
                 << clusterId << ","
                 << globalRound + 1 << ","
@@ -688,7 +841,8 @@ void FederatedServer::runFedAvg(int clusterId)
     for (int s = 0; s < numStates; ++s) {
         double sumV = 0.0;
         double sumPStay = 0.0;
-        int contributingClients = 0;
+        int contributingV = 0;
+        int contributingPolicy = 0;
 
         for (const auto& entry : receivedModels) {
             const ReceivedModel& model = entry.second;
@@ -705,32 +859,67 @@ void FederatedServer::runFedAvg(int clusterId)
             }
 
             // Pure FedAvg: every contributing vehicle has equal weight.
-            sumV += model.V[s];
-            sumPStay += model.policy[s][ACTION_STAY];
-            contributingClients++;
+            if (model.hasV[s]) {
+                sumV += model.V[s];
+                contributingV++;
+            }
+
+            if (model.hasPolicy[s]) {
+                sumPStay += model.policy[s][ACTION_STAY];
+                contributingPolicy++;
+            }
         }
 
-        if (contributingClients > 0) {
+        // Critic aggregation
+        if (contributingV > 0) {
             newGlobalV[s] =
-                sumV / static_cast<double>(contributingClients);
-
-            double pStay =
-                sumPStay / static_cast<double>(contributingClients);
-
-            pStay = std::max(0.05, std::min(0.95, pStay));
-
-            newGlobalPolicy[s][ACTION_STAY] = pStay;
-            newGlobalPolicy[s][ACTION_SWITCH] = 1.0 - pStay;
-        }
-        else if (globalReady) {
-            // Preserve the previous global state if nobody trained it.
-            newGlobalV[s] = globalV[s];
-            newGlobalPolicy[s] = globalPolicy[s];
+                sumV / static_cast<double>(contributingV);
         }
         else {
-            newGlobalV[s] = 0.0;
-            newGlobalPolicy[s][ACTION_STAY] = 0.5;
-            newGlobalPolicy[s][ACTION_SWITCH] = 0.5;
+            newGlobalV[s] = globalV[s];
+        }
+
+        // Actor aggregation
+        if (contributingPolicy > 0) {
+
+            double pStay =
+                sumPStay /
+                static_cast<double>(contributingPolicy);
+
+            pStay = std::max(
+                0.05,
+                std::min(0.95, pStay)
+            );
+
+            newGlobalPolicy[s][ACTION_STAY] = pStay;
+
+            newGlobalPolicy[s][ACTION_SWITCH] =
+                1.0 - pStay;
+        }
+        else {
+            newGlobalPolicy[s] = globalPolicy[s];
+        }
+
+        if (useAGL) {
+
+            newGlobalV[s] = updateAGLParameter(
+                aglV[clusterId][s],
+                globalV[s],
+                newGlobalV[s],
+                contributingV > 0
+            );
+
+            double pStay = updateAGLParameter(
+                aglPolicy[clusterId][s],
+                globalPolicy[s][ACTION_STAY],
+                newGlobalPolicy[s][ACTION_STAY],
+                contributingPolicy > 0
+            );
+
+            newGlobalPolicy[s][ACTION_STAY] = pStay;
+
+            newGlobalPolicy[s][ACTION_SWITCH] =
+                1.0 - pStay;
         }
     }
 
@@ -738,6 +927,77 @@ void FederatedServer::runFedAvg(int clusterId)
     globalPolicy = newGlobalPolicy;
     globalReady = true;
     globalRound++;
+
+
+    if (communicationFile.is_open()) {
+
+        int frozenV = 0;
+        int frozenPolicy = 0;
+
+        if (useAGL) {
+
+            for (int s = 0; s < numStates; s++) {
+
+                if (aglV[clusterId][s].freezeRemaining > 0)
+                    frozenV++;
+
+                if (aglPolicy[clusterId][s].freezeRemaining > 0)
+                    frozenPolicy++;
+            }
+        }
+
+        int totalFrozen = frozenV + frozenPolicy;
+
+        long estimatedPayloadBytes =
+            uploadedParameters * sizeof(double);
+
+        double savingsPercent = 0.0;
+
+        if (fullModelParameters > 0) {
+            savingsPercent = 100.0 *
+                (1.0 - static_cast<double>(uploadedParameters)
+                / fullModelParameters);
+        }
+
+        communicationFile
+            << globalRound << ","
+            << simTime().dbl() << ","
+            << receivedModels.size() << ","
+            << frozenV << ","
+            << frozenPolicy << ","
+            << totalFrozen << ","
+            << uploadedParameters << ","
+            << fullModelParameters << ","
+            << estimatedPayloadBytes << ","
+            << savingsPercent << "\n";
+
+        // Reset counters for next round
+        uploadedParameters = 0;
+        fullModelParameters = 0;
+    }
+
+
+
+    if (useAGL) {
+
+        int frozenParameters = 0;
+
+        for (int s = 0; s < numStates; ++s) {
+
+            if (aglV[clusterId][s].freezeRemaining > 0)
+                frozenParameters++;
+
+            if (aglPolicy[clusterId][s].freezeRemaining > 0)
+                frozenParameters++;
+        }
+
+        std::cout
+            << "[FedAGL] Round: " << globalRound
+            << " Frozen parameters for next round: "
+            << frozenParameters
+            << "/" << numStates * 2
+            << std::endl;
+    }
 
     EV_INFO << "[FedAvg] Completed cluster="
             << clusterId
@@ -773,7 +1033,8 @@ void FederatedServer::saveGlobalModel()
     if (
         algorithmType != "QTS-AS-FL" &&
         algorithmType != "QTS-AS-RFL" &&
-        algorithmType != "QTS-AS-AAW"
+        algorithmType != "QTS-AS-AAW" &&
+        algorithmType != "QTS-AS-AGL"
     ) {
         return;
     }
@@ -1526,6 +1787,20 @@ int FederatedServer::getGlobalRound(int clusterId) const
     }
 
     return globalRoundByCluster[clusterId];
+}
+
+bool FederatedServer::isVFrozen(
+    int clusterId, int state) const
+{
+    return networkType == "QTS-AS-AGL" &&
+        aglV[clusterId][state].freezeRemaining > 0;
+}
+
+bool FederatedServer::isPolicyFrozen(
+    int clusterId, int state) const
+{
+    return networkType == "QTS-AS-AGL" &&
+        aglPolicy[clusterId][state].freezeRemaining > 0;
 }
 
 

@@ -109,7 +109,7 @@ class IP2Nic : public omnetpp::cSimpleModule
 
     bool aggregationAppliedSinceLastReward = false;
     simtime_t lastFlUploadTime = 0;
-    double flUploadInterval = 5.0;
+    double flUploadInterval = 1.0;
 
     std::string basePath =
         "/home/mason/Research/Project_MultiRAT_TS_USRA/simu5G/simulations/NR/MultiRATHO_v5/results/";

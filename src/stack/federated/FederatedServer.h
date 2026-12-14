@@ -12,6 +12,7 @@
 #include <fstream>
 #include <unordered_map>
 #include <array>
+#include <deque>
 
 using namespace omnetpp;
 
@@ -30,6 +31,12 @@ class FederatedServer : public cSimpleModule
 
     std::ofstream aawFile;
 
+    std::ofstream communicationFile;
+
+    // Communication counters
+    long uploadedParameters = 0;
+    long fullModelParameters = 0;
+
     std::string basePath =
                 "/home/mason/Research/Project_MultiRAT_TS_USRA/simu5G/simulations/NR/MultiRATHO_v5/results/";
     std::ofstream globalModelFile;
@@ -46,9 +53,14 @@ class FederatedServer : public cSimpleModule
     struct ReceivedModel {
         int ueId;
         int numSamples;
+
         std::vector<double> V;
         std::vector<std::vector<double>> policy;
         std::vector<long> stateSamples;
+
+        // FedAGL parameter availability
+        std::vector<bool> hasV;
+        std::vector<bool> hasPolicy;
     };
 
     cMessage *aggregationTimer = nullptr;
@@ -64,6 +76,30 @@ class FederatedServer : public cSimpleModule
 
 
     static constexpr int NUM_CLUSTERS = 2;
+
+    // FedAGL configuration
+    double aglPhi = 0.1;
+    int aglWindowSize = 5;
+    int aglMaxFreeze = 5;
+
+    // Information for each model parameter
+    struct AGLParameter {
+        std::deque<double> history;
+        int freezeDuration = 0;
+        int freezeRemaining = 0;
+    };
+
+    // Critic parameters
+    std::array<
+        std::array<AGLParameter, NUM_STATES>,
+        NUM_CLUSTERS
+    > aglV;
+
+    // Actor parameters
+    std::array<
+        std::array<AGLParameter, NUM_STATES>,
+        NUM_CLUSTERS
+    > aglPolicy;
 
     std::array<
         std::unordered_map<int, ReceivedModel>,
@@ -98,12 +134,27 @@ class FederatedServer : public cSimpleModule
     virtual void handleMessage(cMessage *msg) override;
     void runFedAvg(int clusterId);
     void runFedAAW(int clusterId);
+    double calculateDisturbance(
+        const std::deque<double>& history
+    );
+
+    double updateAGLParameter(
+        AGLParameter& parameter,
+        double oldValue,
+        double newValue,
+        bool hasContributors
+    );
     double aawTemperature = 2.0;
     //void runStateFedAvg(int clusterId);
     void saveGlobalModel();
 
 
   public:
+    bool isVFrozen(int clusterId, int state) const;
+
+    bool isPolicyFrozen(int clusterId, int state) const;
+
+
     const std::vector<double>&
     getGlobalV(int clusterId) const;
 
